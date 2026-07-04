@@ -2195,14 +2195,15 @@
             </div>
             <div class="code-editor-title">app.ts</div>
           </div>
-          <pre class="code-editor-pre"><code><span class="c-comment">// Install via: npm install telesense</span>
+          <pre class="code-editor-pre">
+<code><span class="c-comment">// Install via: npm install telesense</span>
 <span class="c-keyword">import</span> tele <span class="c-keyword">from</span> <span class="c-string">'telesense'</span>;
 
 <span class="c-comment">// Configure settings at runtime</span>
 tele.<span class="c-function">config</span>({
   endpoint: <span class="c-string">'https://api.yourdomain.com/telemetry'</span>,
   capture: {
-    mousemove: <span class="c-keyword">false</span> <span class="c-comment">// skip tracking mouse moves to save network data</span>
+    mousemove: <span class="c-keyword">false</span> <span class="c-comment">// Example: skip tracking mouse moves to save network data</span>
   }
 });
 
@@ -2215,7 +2216,8 @@ tele.<span class="c-function">on</span>(<span class="c-string">'*'</span>, <span
 tele.<span class="c-function">track</span>(<span class="c-string">'purchase_completed'</span>, {
   amount: <span class="c-number">29.99</span>,
   currency: <span class="c-string">'USD'</span>
-});</code></pre>
+});</code>
+          </pre>
         </div>
       </div>
 
@@ -2230,22 +2232,25 @@ tele.<span class="c-function">track</span>(<span class="c-string">'purchase_comp
             </div>
             <div class="code-editor-title">custom-transport.js</div>
           </div>
-          <pre class="code-editor-pre"><code><span class="c-keyword">import</span> tele <span class="c-keyword">from</span> <span class="c-string">'telesense'</span>;
+          <pre class="code-editor-pre">
+<code><span class="c-keyword">import</span> tele <span class="c-keyword">from</span> <span class="c-string">'telesense'</span>;
 
 <span class="c-comment">// Intercept the flush batching mechanism and route to custom handlers</span>
 tele.<span class="c-function">config</span>({
   <span class="c-function">onFlush</span>: <span class="c-keyword">async</span> (events) =&gt; {
     <span class="c-comment">// Send batches to your custom logging microservice or analytics provider</span>
+    <span class="c-comment">// IMPORTANT: Always validate data in server-side!</span>
     <span class="c-keyword">await</span> <span class="c-function">fetch</span>(<span class="c-string">'/my-analytics-gateway'</span>, {
       method: <span class="c-string">'POST'</span>,
       headers: { <span class="c-string">'Content-Type'</span>: <span class="c-string">'application/json'</span> },
-      body: JSON.stringify({
-        sentAt: Date.now(),
+      body: <span class="c-number">JSON</span>.<span class="c-function">stringify</span>({
+        sentAt: <span class="c-number">Date</span>.<span class="c-function">now</span>(),
         payload: events
       })
     });
   }
-});</code></pre>
+});</code>
+          </pre>
         </div>
       </div>
 
@@ -2258,21 +2263,26 @@ tele.<span class="c-function">config</span>({
               <div class="code-editor-dot"></div>
               <div class="code-editor-dot"></div>
             </div>
-            <div class="code-editor-title">Supabase Setup</div>
+            <div class="code-editor-title">Supabase Setup (SQL / JS)</div>
           </div>
-          <pre class="code-editor-pre"><code><span class="c-comment">-- 1. Create a table in your Supabase SQL editor</span>
+          <pre class="code-editor-pre">
+<code><span class="c-comment">-- 1. Create a table in your Supabase SQL editor</span>
 <span class="c-keyword">create table</span> telemetry_events (
- id         <span class="c-keyword">bigint generated always as identity primary key</span>,
-  session_id text    not null,
-  event_json jsonb   not null,
-  created_at timestamptz default now()
+  id         <span class="c-keyword">bigint      generated always as identity primary key</span>,
+  session_id <span class="c-keyword">text        not null</span>,
+  event_json <span class="c-keyword">jsonb       not null</span>,
+  created_at <span class="c-keyword">timestamptz default <span class="c-function">now()</span></span>
 );
+<span class="c-keyword">alter table</span> telemetry_events <span class="c-keyword">enable row level security</span>;
+<span class="c-keyword">create policy <span class="c-string">"anon_insert"</span> on</span> telemetry_events <span class="c-keyword">for insert to anon with check</span> (<span class="c-number">true</span>);
+<span class="c-keyword">create policy <span class="c-string">"anon_select"</span> on</span> telemetry_events <span class="c-keyword">for select to anon using</span> (<span class="c-number">true</span>);
 
-<span class="c-comment">-- 2. Configure Telesense directly in your frontend app</span>
+<span class="c-comment">// 2. Configure Telesense directly in your frontend app</span>
 tele.<span class="c-function">config</span>({
   supabaseUrl:     <span class="c-string">'https://yourproject.supabase.co'</span>,
   supabaseAnonKey: <span class="c-string">'your-anon-public-key'</span>
-});</code></pre>
+});</code>
+          </pre>
         </div>
       </div>
     </div>
