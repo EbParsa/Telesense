@@ -2330,6 +2330,12 @@ tele.<span class="c-function">config</span>({
   <div class="toasts-box" id="toast-container"></div>
 
   <!-- Load SDK -->
+  <script>
+    window.TELE_CONFIG = {
+      supabaseUrl:     'https://cpbbdluipqysyivnaxok.supabase.co',
+      supabaseAnonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNwYmJkbHVpcHF5c3lpdm5heG9rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODUyNDAzMDksImV4cCI6MjEwMDgxNjMwOX0.K2831Lq5h46TG9hd2RSlAA08dKSYriz_o1YUTMrpgg8',
+    };
+  </script>
   <script src="https://cdn.jsdelivr.net/npm/telesense@latest/dist/tele.umd.js"></script>
 
   <!-- Script for UI logic & tracking -->
@@ -2340,25 +2346,6 @@ tele.<span class="c-function">config</span>({
         const loader = document.getElementById('loading-screen');
         loader.classList.add('fade-out');
       }, 500);
-    });
-
-    // ── Setup Telemetry onFlush local store fallback ─────────────────────────
-    // This allows the demo to log locally when running without backend server
-    let localEventHistory = [];
-
-    tele.config({
-      onFlush: function (events) {
-        // Keep a copy in memory and localStorage for persistence/visual inspection
-        const key = 'tele_demo_events';
-        try {
-          const curr = JSON.parse(localStorage.getItem(key) || '[]');
-          const next = curr.concat(events).slice(-1000);
-          localStorage.setItem(key, JSON.stringify(next));
-        } catch (_) { }
-
-        // Show success toast on auto-flush or manual flush
-        showToast('Flushed ' + events.length + ' events to storage!', 'success');
-      }
     });
 
     // ── Counter metrics & state ──────────────────────────────────────────────
