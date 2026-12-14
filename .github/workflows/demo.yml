@@ -2,24 +2,27 @@ name: Deploy Demo
 
 on:
   push:
-    branches: main
+    branches:
+      - main
     paths:
       - src/**
       - demo/**
+      - .github/workflows/demo.yml
+  workflow_dispatch:
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
 
 jobs:
-  pages:
-    name: Deploy Demo
+  build:
+    name: Build Demo
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v6
@@ -44,5 +47,14 @@ jobs:
         with:
           path: public
 
+  deploy:
+    name: Deploy Demo
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy to GitHub Pages
+        id: deployment
         uses: actions/deploy-pages@v5
