@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Heatmap — Telesense</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+  <style>
+    .heatmap-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 296px;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .heatmap-stage {
+      position: relative;
+      height: 520px;
+      background:
+        linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px),
+        var(--bg-canvas);
+      background-size: 32px 32px;
+      overflow: hidden;
+      cursor: crosshair;
+      user-select: none;
+    }
+
+    .heatmap-overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .target-ui {
+      position: relative;
+      z-index: 2;
+      height: 100%;
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .target-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      background: rgba(19, 21, 24, 0.85);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .target-cards {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .target-card {
+      padding: 16px;
+      border-radius: var(--radius-md);
+      background: rgba(19, 21, 24, 0.85);
+      border: 1px solid var(--border-subtle);
+      text-align: left;
+      cursor: crosshair;
+      transition: border-color 0.12s ease;
+    }
+
+    .target-card:hover {
+      border-color: var(--border-strong);
+    }
+
+    .target-cta-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      background: rgba(19, 21, 24, 0.85);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .range-row {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .range-input {
+      width: 100%;
+      accent-color: var(--accent-blue);
+      cursor: pointer;
+    }
+
+    .ramp-bar {
+      height: 8px;
+      border-radius: 999px;
+      background: linear-gradient(to right, rgba(29, 78, 216, 0.25), #3b82f6 45%, #93c5fd 80%, #ffffff);
+      border: 1px solid var(--border-subtle);
+    }
+
+    @media (max-width: 960px) {
+      .heatmap-layout {
+        grid-template-columns: 1fr;
+      }
+      .heatmap-stage {
+        height: 440px;
+      }
+      .target-cards {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body data-page="heatmap">
+  <header id="tele-topbar"></header>
+
+  <main class="page">
+    <section class="page-header">
+      <div>
+        <h1 class="page-title">Click and pointer density heatmap</h1>
+        <p class="page-sub">Move or click inside the target canvas to render real-time Ice-Blue density from Telesense coordinates.</p>
+      </div>
+      <div class="page-actions">
+        <button type="button" class="btn" id="seed-btn">Generate sample burst</button>
+        <button type="button" class="btn btn-danger" id="clear-btn">Clear canvas</button>
+      </div>
+    </section>
+
+    <section class="heatmap-layout">
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span id="icon-flame"></span>
+            <span>Target surface</span>
+          </div>
+          <div class="segmented" role="tablist" aria-label="Heatmap layer">
+            <button type="button" class="seg-btn active" data-layer="both">Both</button>
+            <button type="button" class="seg-btn" data-layer="click">Clicks</button>
+            <button type="button" class="seg-btn" data-layer="mousemove">Moves</button>
+          </div>
+        </div>
+
+        <div class="heatmap-stage" id="hm-stage">
+          <canvas class="heatmap-overlay" id="hm-canvas" aria-hidden="true"></canvas>
+
+          <div class="target-ui">
+            <div class="target-nav">
+              <span class="mono" style="font-size:12px;color:var(--text-secondary)">acme.app / billing</span>
+              <div style="display:flex;gap:8px;">
+                <button type="button" class="btn btn-sm" data-target="nav-docs">Docs</button>
+                <button type="button" class="btn btn-sm btn-primary" data-target="nav-upgrade">Upgrade</button>
+              </div>
+            </div>
+
+            <div class="target-cards">
+              <button type="button" class="target-card" data-target="card-latency">
+                <div style="font-size:12px;color:var(--text-muted)">P95 flush latency</div>
+                <div class="mono" style="font-size:22px;font-weight:500;margin-top:6px;">14 ms</div>
+              </button>
+              <button type="button" class="target-card" data-target="card-events">
+                <div style="font-size:12px;color:var(--text-muted)">Batch compression</div>
+                <div class="mono" style="font-size:22px;font-weight:500;margin-top:6px;">4.2x</div>
+              </button>
+              <button type="button" class="target-card" data-target="card-errors">
+                <div style="font-size:12px;color:var(--text-muted)">Dropped beacons</div>
+                <div class="mono" style="font-size:22px;font-weight:500;margin-top:6px;">0.0%</div>
+              </button>
+            </div>
+
+            <div class="target-cta-bar">
+              <span style="font-size:13px;color:var(--text-secondary)">Click any region repeatedly to build a hotspot</span>
+              <button type="button" class="btn btn-sm btn-accent" data-target="cta-deploy">Deploy snippet</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span id="icon-sliders"></span>
+            <span>Render parameters</span>
+          </div>
+        </div>
+        <div class="panel-body" style="display:flex;flex-direction:column;gap:20px;">
+          <div class="range-row">
+            <div class="field-label">
+              <span>Kernel radius</span>
+              <span class="mono" id="radius-val">32 px</span>
+            </div>
+            <input id="radius-slider" class="range-input" type="range" min="16" max="56" value="32">
+          </div>
+
+          <div class="range-row">
+            <div class="field-label">
+              <span>Overlay opacity</span>
+              <span class="mono" id="opacity-val">88%</span>
+            </div>
+            <input id="opacity-slider" class="range-input" type="range" min="20" max="100" value="88">
+          </div>
+
+          <div class="field">
+            <div class="field-label">
+              <span>Density ramp</span>
+              <span class="mono" style="color:var(--text-muted)">low → peak</span>
+            </div>
+            <div class="ramp-bar"></div>
+          </div>
+
+          <div style="border-top:1px solid var(--border-subtle);padding-top:16px;display:flex;flex-direction:column;gap:10px;">
+            <div style="display:flex;justify-content:space-between;font-size:12px;">
+              <span style="color:var(--text-secondary)">Recorded clicks</span>
+              <span class="mono" id="hm-clicks">0</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;">
+              <span style="color:var(--text-secondary)">Pointer samples</span>
+              <span class="mono" id="hm-moves">0</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;">
+              <span style="color:var(--text-secondary)">Last coordinate</span>
+              <span class="mono" id="hm-last">—</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <footer id="tele-footer"></footer>
+
+  <script src="./shell.js"></script>
+  <script src="./dist/tele.umd.min.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const $ = (sel) => document.querySelector(sel);
+      const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+      $('#icon-flame').innerHTML = TeleShell.ICONS.flame;
+      $('#icon-sliders').innerHTML = TeleShell.ICONS.sliders;
+
+      const stage = $('#hm-stage');
+      const canvas = $('#hm-canvas');
+
+      let layer = 'both';
+      let radius = 32;
+      let opacity = 0.88;
+      let points = [];
+
+      function redraw() {
+        const filtered = layer === 'both' ? points : points.filter((p) => p.type === layer);
+        TeleShell.renderHeatmapCanvas(canvas, filtered, { radius, opacity });
+
+        const clicks = points.filter((p) => p.type === 'click').length;
+        const moves = points.filter((p) => p.type === 'mousemove').length;
+        $('#hm-clicks').textContent = String(clicks);
+        $('#hm-moves').textContent = String(moves);
+        if (points.length) {
+          const last = points[points.length - 1];
+          $('#hm-last').textContent = `${Math.round(last.x)}, ${Math.round(last.y)}`;
+        } else {
+          $('#hm-last').textContent = '—';
+        }
+      }
+
+      TeleShell.subscribe((ev) => {
+        if (ev.type !== 'click' && ev.type !== 'mousemove') return;
+        if (typeof ev.x !== 'number' || typeof ev.y !== 'number') return;
+        const rect = stage.getBoundingClientRect();
+        if (ev.x >= rect.left && ev.x <= rect.right && ev.y >= rect.top && ev.y <= rect.bottom) {
+          points.push({
+            x: ev.x - rect.left,
+            y: ev.y - rect.top,
+            type: ev.type,
+            weight: ev.type === 'click' ? 0.9 : 0.28,
+          });
+          if (points.length > 900) points = points.slice(-900);
+          redraw();
+        }
+      });
+
+      $$('[data-target]').forEach((el) => {
+        el.addEventListener('click', () => {
+          tele.track('heatmap_target_click', { target: el.dataset.target });
+        });
+      });
+
+      $$('[data-layer]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          layer = btn.dataset.layer;
+          $$('[data-layer]').forEach((b) => b.classList.toggle('active', b === btn));
+          redraw();
+        });
+      });
+
+      $('#radius-slider').addEventListener('input', (e) => {
+        radius = Number(e.target.value);
+        $('#radius-val').textContent = `${radius} px`;
+        redraw();
+      });
+
+      $('#opacity-slider').addEventListener('input', (e) => {
+        const pct = Number(e.target.value);
+        opacity = pct / 100;
+        $('#opacity-val').textContent = `${pct}%`;
+        redraw();
+      });
+
+      $('#clear-btn').addEventListener('click', () => {
+        points = [];
+        redraw();
+        TeleShell.toast('Heatmap canvas cleared');
+      });
+
+      $('#seed-btn').addEventListener('click', () => {
+        const rect = stage.getBoundingClientRect();
+        const hotspots = [
+          { x: rect.width * 0.85, y: 42, spread: 24, n: 14, type: 'click' },
+          { x: rect.width * 0.22, y: rect.height * 0.5, spread: 40, n: 12, type: 'click' },
+          { x: rect.width * 0.84, y: rect.height - 46, spread: 28, n: 16, type: 'click' },
+          { x: rect.width * 0.52, y: rect.height * 0.52, spread: 110, n: 65, type: 'mousemove' },
+        ];
+        hotspots.forEach((h) => {
+          for (let i = 0; i < h.n; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = Math.random() * h.spread;
+            points.push({
+              x: Math.max(8, Math.min(rect.width - 8, h.x + Math.cos(angle) * dist)),
+              y: Math.max(8, Math.min(rect.height - 8, h.y + Math.sin(angle) * dist)),
+              type: h.type,
+              weight: h.type === 'click' ? 0.8 : 0.24,
+            });
+          }
+        });
+        tele.track('heatmap_sample_seeded', { count: 107 });
+        redraw();
+      });
+
+      window.addEventListener('resize', redraw);
+      redraw();
+    })();
+  </script>
+</body>
+</html>

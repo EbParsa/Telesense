@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Config — Telesense</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+  <style>
+    .config-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .num-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .cap-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .cap-chip {
+      height: 36px;
+      padding: 0 12px;
+      border-radius: var(--radius-md);
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    .cap-chip[aria-pressed="true"] {
+      border-color: rgba(59, 130, 246, 0.45);
+      background: var(--accent-blue-soft);
+      color: var(--accent-ice);
+    }
+
+    @media (max-width: 960px) {
+      .config-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .num-grid, .cap-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body data-page="config">
+  <header id="tele-topbar"></header>
+
+  <main class="page">
+    <section class="page-header">
+      <div>
+        <h1 class="page-title">SDK configuration builder</h1>
+        <p class="page-sub">Tune throttling, batching, transport, and event listeners. Apply live to this session or copy the snippet.</p>
+      </div>
+      <div class="page-actions">
+        <button type="button" class="btn" id="cfg-reset-btn">Reset defaults</button>
+        <button type="button" class="btn btn-primary" id="cfg-apply-btn">Apply to live demo</button>
+      </div>
+    </section>
+
+    <section class="config-grid">
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span id="icon-sliders"></span>
+            <span>Parameters</span>
+          </div>
+        </div>
+        <div class="panel-body" style="display:flex;flex-direction:column;gap:20px;">
+          <div class="field">
+            <div class="field-label"><span>Transport target</span></div>
+            <div class="segmented" style="width:100%;justify-content:space-between;" id="transport-tabs">
+              <button type="button" class="seg-btn active" style="flex:1;justify-content:center;" data-transport="endpoint">Endpoint</button>
+              <button type="button" class="seg-btn" style="flex:1;justify-content:center;" data-transport="supabase">Supabase</button>
+              <button type="button" class="seg-btn" style="flex:1;justify-content:center;" data-transport="onFlush">onFlush</button>
+              <button type="button" class="seg-btn" style="flex:1;justify-content:center;" data-transport="local">Local</button>
+            </div>
+          </div>
+
+          <div id="transport-fields" class="field">
+            <label class="field-label" for="cfg-endpoint"><span>endpoint</span></label>
+            <input id="cfg-endpoint" class="input mono" type="text" value="https://api.example.com/telemetry">
+          </div>
+
+          <div class="num-grid">
+            <div class="field">
+              <label class="field-label" for="cfg-flush"><span>flushInterval (ms)</span></label>
+              <input id="cfg-flush" class="input mono" type="number" min="500" step="500" value="5000">
+            </div>
+            <div class="field">
+              <label class="field-label" for="cfg-maxq"><span>maxQueue</span></label>
+              <input id="cfg-maxq" class="input mono" type="number" min="10" step="10" value="500">
+            </div>
+            <div class="field">
+              <label class="field-label" for="cfg-mouse"><span>mouseThrottle (ms)</span></label>
+              <input id="cfg-mouse" class="input mono" type="number" min="16" step="10" value="100">
+            </div>
+            <div class="field">
+              <label class="field-label" for="cfg-scroll"><span>scrollThrottle (ms)</span></label>
+              <input id="cfg-scroll" class="input mono" type="number" min="16" step="10" value="100">
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-label">
+              <span>Capture listeners</span>
+              <span class="mono" style="color:var(--text-muted)">click to toggle</span>
+            </div>
+            <div class="cap-grid" id="cap-toggles"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div class="segmented" id="out-mode-tabs">
+            <button type="button" class="seg-btn active" data-out="script">Script tag</button>
+            <button type="button" class="seg-btn" data-out="esm">ESM / npm</button>
+          </div>
+          <button type="button" class="btn btn-sm" id="cfg-copy-btn">Copy snippet</button>
+        </div>
+        <pre class="code-pre" id="cfg-output" style="min-height:420px;"></pre>
+      </div>
+    </section>
+  </main>
+
+  <footer id="tele-footer"></footer>
+
+  <script src="./shell.js"></script>
+  <script src="./dist/tele.umd.min.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const $ = (sel) => document.querySelector(sel);
+      const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+      $('#icon-sliders').innerHTML = TeleShell.ICONS.sliders;
+
+      const CAPTURE_KEYS = ['click', 'mousemove', 'scroll', 'keydown', 'keyup', 'touchstart', 'visibility', 'resize'];
+
+      const saved = TeleShell.loadSettings();
+      let transport = 'endpoint';
+      let outMode = 'script';
+      let captureState = Object.assign({
+        click: true,
+        mousemove: true,
+        scroll: true,
+        keydown: true,
+        keyup: true,
+        touchstart: true,
+        visibility: true,
+        resize: true,
+      }, saved.capture || {});
+
+      if (saved.flushInterval) $('#cfg-flush').value = saved.flushInterval;
+      if (saved.maxQueue) $('#cfg-maxq').value = saved.maxQueue;
+      if (saved.mouseThrottle) $('#cfg-mouse').value = saved.mouseThrottle;
+      if (saved.scrollThrottle) $('#cfg-scroll').value = saved.scrollThrottle;
+
+      function renderCaptureToggles() {
+        $('#cap-toggles').innerHTML = CAPTURE_KEYS.map((key) => {
+          const on = Boolean(captureState[key]);
+          return `
+            <button type="button" class="cap-chip" data-cap-key="${key}" aria-pressed="${on}">
+              <span>${key}</span>
+              <span>${on ? 'on' : 'off'}</span>
+            </button>
+          `;
+        }).join('');
+
+        $$('#cap-toggles .cap-chip').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const k = btn.dataset.capKey;
+            captureState[k] = !captureState[k];
+            renderCaptureToggles();
+            renderCode();
+          });
+        });
+      }
+
+      function renderTransportFields() {
+        const box = $('#transport-fields');
+        if (transport === 'endpoint') {
+          box.innerHTML = `
+            <label class="field-label" for="cfg-endpoint"><span>endpoint</span></label>
+            <input id="cfg-endpoint" class="input mono" type="text" value="https://api.example.com/telemetry">
+          `;
+          $('#cfg-endpoint').addEventListener('input', renderCode);
+        } else if (transport === 'supabase') {
+          box.innerHTML = `
+            <div class="num-grid">
+              <div class="field">
+                <label class="field-label" for="cfg-sb-url"><span>supabaseUrl</span></label>
+                <input id="cfg-sb-url" class="input mono" type="text" value="https://xyz.supabase.co">
+              </div>
+              <div class="field">
+                <label class="field-label" for="cfg-sb-key"><span>supabaseAnonKey</span></label>
+                <input id="cfg-sb-key" class="input mono" type="text" value="sb_publishable_...">
+              </div>
+            </div>
+          `;
+          $('#cfg-sb-url').addEventListener('input', renderCode);
+          $('#cfg-sb-key').addEventListener('input', renderCode);
+        } else if (transport === 'onFlush') {
+          box.innerHTML = `<div class="mono" style="font-size:12px;color:var(--text-secondary);padding:8px 12px;background:var(--bg-canvas);border:1px solid var(--border-subtle);border-radius:var(--radius-md);">Uses custom onFlush(events) callback instead of HTTP fetch</div>`;
+        } else {
+          box.innerHTML = `<div class="mono" style="font-size:12px;color:var(--text-secondary);padding:8px 12px;background:var(--bg-canvas);border:1px solid var(--border-subtle);border-radius:var(--radius-md);">No endpoint configured — flushes into localStorage['tele_events']</div>`;
+        }
+      }
+
+      function buildConfigObjectString() {
+        const lines = [];
+        if (transport === 'endpoint') {
+          const ep = ($('#cfg-endpoint') && $('#cfg-endpoint').value) || '/telemetry';
+          lines.push(`  endpoint: '${ep}',`);
+        } else if (transport === 'supabase') {
+          const url = ($('#cfg-sb-url') && $('#cfg-sb-url').value) || 'https://xyz.supabase.co';
+          const key = ($('#cfg-sb-key') && $('#cfg-sb-key').value) || 'YOUR_ANON_KEY';
+          lines.push(`  supabaseUrl: '${url}',`);
+          lines.push(`  supabaseAnonKey: '${key}',`);
+        } else if (transport === 'onFlush') {
+          lines.push(`  onFlush: (events) => {`);
+          lines.push(`    console.log('flushed batch:', events.length);`);
+          lines.push(`  },`);
+        }
+
+        const flushInterval = Number($('#cfg-flush').value) || 5000;
+        const maxQueue = Number($('#cfg-maxq').value) || 500;
+        const mouseThrottle = Number($('#cfg-mouse').value) || 100;
+        const scrollThrottle = Number($('#cfg-scroll').value) || 100;
+
+        if (flushInterval !== 5000) lines.push(`  flushInterval: ${flushInterval},`);
+        if (maxQueue !== 500) lines.push(`  maxQueue: ${maxQueue},`);
+        if (mouseThrottle !== 100) lines.push(`  mouseThrottle: ${mouseThrottle},`);
+        if (scrollThrottle !== 100) lines.push(`  scrollThrottle: ${scrollThrottle},`);
+
+        const disabled = CAPTURE_KEYS.filter((k) => !captureState[k]);
+        if (disabled.length) {
+          lines.push(`  capture: {`);
+          disabled.forEach((k) => lines.push(`    ${k}: false,`));
+          lines.push(`  },`);
+        }
+
+        return lines.length ? `{\n${lines.join('\n')}\n}` : `{}`;
+      }
+
+      function renderCode() {
+        const obj = buildConfigObjectString();
+        if (outMode === 'script') {
+          $('#cfg-output').textContent =
+`<script>
+  window.TELE_CONFIG = ${obj.replace(/\n/g, '\n  ')};
+<\/script>
+<script src="https://cdn.jsdelivr.net/npm/telesense/dist/tele.umd.min.js"><\/script>`;
+        } else {
+          $('#cfg-output').textContent =
+`import tele from 'telesense';
+
+tele.config(${obj});
+tele.stop();
+tele.start();`;
+        }
+      }
+
+      $$('#transport-tabs .seg-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          transport = btn.dataset.transport;
+          $$('#transport-tabs .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+          renderTransportFields();
+          renderCode();
+        });
+      });
+
+      $$('#out-mode-tabs .seg-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          outMode = btn.dataset.out;
+          $$('#out-mode-tabs .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+          renderCode();
+        });
+      });
+
+      ['#cfg-flush', '#cfg-maxq', '#cfg-mouse', '#cfg-scroll'].forEach((id) => {
+        $(id).addEventListener('input', renderCode);
+      });
+
+      $('#cfg-apply-btn').addEventListener('click', () => {
+        const patch = {
+          flushInterval: Math.max(500, Number($('#cfg-flush').value) || 5000),
+          maxQueue: Math.max(10, Number($('#cfg-maxq').value) || 500),
+          mouseThrottle: Math.max(16, Number($('#cfg-mouse').value) || 100),
+          scrollThrottle: Math.max(16, Number($('#cfg-scroll').value) || 100),
+          capture: Object.assign({}, captureState),
+        };
+        tele.stop();
+        tele.config(patch);
+        if (TeleShell.isCapturing()) tele.start();
+        TeleShell.saveSettings(patch);
+        tele.track('demo_config_applied', { mouseThrottle: patch.mouseThrottle, flushInterval: patch.flushInterval });
+        TeleShell.toast('Applied settings to live session');
+      });
+
+      $('#cfg-reset-btn').addEventListener('click', () => {
+        $('#cfg-flush').value = 5000;
+        $('#cfg-maxq').value = 500;
+        $('#cfg-mouse').value = 100;
+        $('#cfg-scroll').value = 100;
+        CAPTURE_KEYS.forEach((k) => { captureState[k] = true; });
+        try { localStorage.removeItem('tele_demo_settings_v2'); } catch (_) {}
+        tele.stop();
+        tele.config({
+          flushInterval: 5000,
+          maxQueue: 500,
+          mouseThrottle: 100,
+          scrollThrottle: 100,
+          capture: Object.assign({}, captureState),
+        });
+        if (TeleShell.isCapturing()) tele.start();
+        renderCaptureToggles();
+        renderCode();
+        TeleShell.toast('Restored SDK defaults');
+      });
+
+      $('#cfg-copy-btn').addEventListener('click', () => {
+        TeleShell.copyText($('#cfg-output').textContent, 'Config snippet copied');
+      });
+
+      renderCaptureToggles();
+      renderTransportFields();
+      renderCode();
+    })();
+  </script>
+</body>
+</html>

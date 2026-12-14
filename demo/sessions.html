@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sessions — Telesense</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+  <style>
+    .sessions-grid {
+      display: grid;
+      grid-template-columns: 320px minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .bar-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .bar-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-family: var(--font-mono);
+    }
+
+    .bar-track {
+      height: 6px;
+      border-radius: 999px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-subtle);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: var(--accent-blue);
+      border-radius: 999px;
+      transition: width 0.2s ease;
+    }
+
+    .route-pill {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      cursor: pointer;
+      width: 100%;
+      text-align: left;
+      color: var(--text-secondary);
+    }
+
+    .route-pill:hover {
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .route-pill.active {
+      background: var(--accent-blue-soft);
+      border-color: rgba(59, 130, 246, 0.35);
+      color: var(--accent-ice);
+    }
+
+    .timeline-body {
+      max-height: 540px;
+      overflow-y: auto;
+    }
+
+    @media (max-width: 960px) {
+      .sessions-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body data-page="sessions">
+  <header id="tele-topbar"></header>
+
+  <main class="page">
+    <section class="page-header">
+      <div>
+        <h1 class="page-title">Session explorer</h1>
+        <p class="page-sub">Inspect every captured event, page transition, and batch across this browser session.</p>
+      </div>
+      <div class="page-actions">
+        <button type="button" class="btn" id="export-ndjson-btn">Export NDJSON</button>
+        <button type="button" class="btn btn-primary" id="export-json-btn">Export JSON</button>
+      </div>
+    </section>
+
+    <section class="stat-grid">
+      <div class="stat-card">
+        <div class="stat-label"><span>Active session ID</span></div>
+        <div class="stat-value" style="font-size:18px;line-height:1.45;" id="sess-id">—</div>
+        <div class="stat-meta">Shared across all 6 pages</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label"><span>Stored events</span></div>
+        <div class="stat-value" id="sess-total">0</div>
+        <div class="stat-meta">Capped at 1,000 in demo store</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label"><span>Pages visited</span></div>
+        <div class="stat-value" id="sess-pages">0</div>
+        <div class="stat-meta">Tracked via TeleEvent.page</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label"><span>Event types</span></div>
+        <div class="stat-value" id="sess-types">0</div>
+        <div class="stat-meta">DOM + custom track() types</div>
+      </div>
+    </section>
+
+    <section class="sessions-grid">
+      <aside style="display:flex;flex-direction:column;gap:16px;">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title"><span>Event breakdown</span></div>
+          </div>
+          <div class="panel-body" id="type-bars" style="display:flex;flex-direction:column;gap:12px;"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title"><span>Filter by page</span></div>
+          </div>
+          <div class="panel-body" id="page-routes" style="display:flex;flex-direction:column;gap:6px;"></div>
+        </div>
+      </aside>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span id="icon-activity"></span>
+            <span>Chronological timeline</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <input id="sess-search" class="input" type="text" placeholder="Filter type or payload" style="height:30px;width:200px;font-size:12px;">
+            <button type="button" class="btn btn-sm btn-danger" id="sess-clear-btn">Clear</button>
+          </div>
+        </div>
+        <div class="timeline-body" id="sess-timeline"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="tele-footer"></footer>
+
+  <script src="./shell.js"></script>
+  <script src="./dist/tele.umd.min.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const $ = (sel) => document.querySelector(sel);
+      $('#icon-activity').innerHTML = TeleShell.ICONS.activity;
+
+      let selectedPage = 'all';
+      let searchQuery = '';
+      const expanded = new Set();
+
+      function downloadFile(name, content, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+
+      function render() {
+        const events = TeleShell.getStoredEvents();
+        const byType = {};
+        const byPage = {};
+
+        events.forEach((ev) => {
+          byType[ev.type] = (byType[ev.type] || 0) + 1;
+          const p = ev.page || '/';
+          byPage[p] = (byPage[p] || 0) + 1;
+        });
+
+        $('#sess-id').textContent = window.tele ? window.tele.sessionId : '—';
+        $('#sess-total').textContent = String(events.length);
+        $('#sess-pages').textContent = String(Object.keys(byPage).length);
+        $('#sess-types').textContent = String(Object.keys(byType).length);
+
+        // Breakdown bars
+        const typeEntries = Object.entries(byType).sort((a, b) => b[1] - a[1]);
+        const maxCount = typeEntries.length ? typeEntries[0][1] : 1;
+        $('#type-bars').innerHTML = typeEntries.length
+          ? typeEntries.map(([type, count]) => {
+              const pct = Math.max(4, Math.round((count / maxCount) * 100));
+              return `
+                <div class="bar-row">
+                  <div class="bar-meta">
+                    <span style="color:var(--text-primary)">${TeleShell.escapeHtml(type)}</span>
+                    <span style="color:var(--text-secondary)">${count}</span>
+                  </div>
+                  <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+                </div>
+              `;
+            }).join('')
+          : `<div style="font-size:12px;color:var(--text-muted)">No events recorded yet</div>`;
+
+        // Page filter buttons
+        const pageEntries = Object.entries(byPage).sort((a, b) => b[1] - a[1]);
+        const routeHtml = [
+          `<button type="button" class="route-pill ${selectedPage === 'all' ? 'active' : ''}" data-route="all"><span>All pages</span><span>${events.length}</span></button>`,
+          ...pageEntries.map(([route, count]) =>
+            `<button type="button" class="route-pill ${selectedPage === route ? 'active' : ''}" data-route="${TeleShell.escapeHtml(route)}"><span>${TeleShell.escapeHtml(route)}</span><span>${count}</span></button>`
+          ),
+        ].join('');
+        $('#page-routes').innerHTML = routeHtml;
+        $('#page-routes').querySelectorAll('.route-pill').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            selectedPage = btn.dataset.route;
+            render();
+          });
+        });
+
+        // Timeline
+        const q = searchQuery.trim().toLowerCase();
+        const filtered = events
+          .filter((ev) => selectedPage === 'all' || (ev.page || '/') === selectedPage)
+          .filter((ev) => !q || ev.type.toLowerCase().includes(q) || JSON.stringify(ev).toLowerCase().includes(q))
+          .slice(-120)
+          .reverse();
+
+        const timelineEl = $('#sess-timeline');
+        if (!filtered.length) {
+          timelineEl.innerHTML = `<div style="padding:48px 20px;text-align:center;color:var(--text-muted);font-size:13px;">No matching events in session</div>`;
+          return;
+        }
+
+        timelineEl.innerHTML = filtered.map((ev, idx) => {
+          const id = `${ev.ts}-${idx}`;
+          const isOpen = expanded.has(id);
+          return `
+            <div class="event-row">
+              <button type="button" class="event-summary" data-id="${id}">
+                <span class="badge ${TeleShell.eventBadgeClass(ev.type)}">${TeleShell.escapeHtml(ev.type)}</span>
+                <span class="mono" style="font-size:12px;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${TeleShell.escapeHtml(TeleShell.describeEvent(ev))} · <span style="color:var(--text-muted)">${TeleShell.escapeHtml(ev.page || '/')}</span></span>
+                <span class="mono" style="font-size:11px;color:var(--text-muted);">${TeleShell.formatTime(ev.ts)}</span>
+              </button>
+              ${isOpen ? `<div class="event-detail"><pre class="event-json">${TeleShell.escapeHtml(JSON.stringify(ev, null, 2))}</pre></div>` : ''}
+            </div>
+          `;
+        }).join('');
+
+        timelineEl.querySelectorAll('.event-summary').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.id;
+            if (expanded.has(id)) expanded.delete(id);
+            else expanded.add(id);
+            render();
+          });
+        });
+      }
+
+      $('#sess-search').addEventListener('input', (e) => {
+        searchQuery = e.target.value;
+        render();
+      });
+
+      $('#sess-clear-btn').addEventListener('click', () => TeleShell.resetAll());
+
+      $('#export-json-btn').addEventListener('click', () => {
+        const events = TeleShell.getStoredEvents();
+        downloadFile(`telesense-${tele.sessionId}.json`, JSON.stringify(events, null, 2), 'application/json');
+        TeleShell.toast(`Exported ${events.length} events as JSON`);
+      });
+
+      $('#export-ndjson-btn').addEventListener('click', () => {
+        const events = TeleShell.getStoredEvents();
+        const ndjson = events.map((e) => JSON.stringify(e)).join('\n');
+        downloadFile(`telesense-${tele.sessionId}.ndjson`, ndjson, 'application/x-ndjson');
+        TeleShell.toast(`Exported ${events.length} events as NDJSON`);
+      });
+
+      let queued = false;
+      const schedule = () => {
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(() => {
+          queued = false;
+          render();
+        });
+      };
+
+      TeleShell.subscribe(schedule);
+      window.addEventListener('tele:reset', schedule);
+      render();
+    })();
+  </script>
+</body>
+</html>

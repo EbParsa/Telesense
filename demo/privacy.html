@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Privacy — Telesense</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+  <style>
+    .privacy-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    .audit-feed {
+      height: 360px;
+      overflow-y: auto;
+    }
+
+    .rule-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .rule-table th, .rule-table td {
+      padding: 10px 16px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .rule-table th {
+      color: var(--text-muted);
+      font-weight: 500;
+      font-size: 12px;
+    }
+
+    .rule-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    @media (max-width: 960px) {
+      .privacy-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body data-page="privacy">
+  <header id="tele-topbar"></header>
+
+  <main class="page">
+    <section class="page-header">
+      <div>
+        <h1 class="page-title">Privacy and automatic masking</h1>
+        <p class="page-sub">Sensitive inputs are masked in-browser before any event enters the queue or leaves the device.</p>
+      </div>
+      <div class="page-actions">
+        <button type="button" class="btn" id="priv-toggle-btn">Pause capture <kbd>P</kbd></button>
+      </div>
+    </section>
+
+    <section class="privacy-grid">
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span id="icon-lock"></span>
+            <span>Input test bench</span>
+          </div>
+          <span class="mono" style="font-size:11px;color:var(--text-muted)">Type into any field</span>
+        </div>
+
+        <div class="panel-body" style="display:flex;flex-direction:column;gap:14px;">
+          <div class="field">
+            <label class="field-label" for="pub-handle">
+              <span>Standard text (type="text")</span>
+              <span class="badge">recorded</span>
+            </label>
+            <input id="pub-handle" class="input" type="text" placeholder="Type public text e.g. feature-flag">
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="priv-pass">
+              <span>Password (type="password")</span>
+              <span class="badge badge-blue">[masked]</span>
+            </label>
+            <input id="priv-pass" class="input" type="password" placeholder="Keystrokes never enter queue">
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="priv-email">
+              <span>Email (type="email")</span>
+              <span class="badge badge-blue">[masked]</span>
+            </label>
+            <input id="priv-email" class="input" type="email" placeholder="alex@company.com">
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="priv-phone">
+              <span>Phone (type="tel")</span>
+              <span class="badge badge-blue">[masked]</span>
+            </label>
+            <input id="priv-phone" class="input" type="tel" placeholder="+1 555 0199">
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="priv-card">
+              <span>Card field (name="card_number" / cc-number)</span>
+              <span class="badge badge-blue">[masked]</span>
+            </label>
+            <input id="priv-card" name="card_number" autocomplete="cc-number" class="input" type="text" placeholder="4242 4242 4242">
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span id="icon-shield"></span>
+            <span>Live keystroke inspection</span>
+          </div>
+          <button type="button" class="btn btn-sm" id="clear-audit-btn">Clear</button>
+        </div>
+
+        <div class="audit-feed" id="key-audit-list">
+          <div style="padding:48px 20px;text-align:center;color:var(--text-muted);font-size:13px;">Type in any field on the left to verify masking</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" style="margin-top:20px;">
+      <div class="panel-header">
+        <div class="panel-title"><span>Built-in redaction rules</span></div>
+        <span class="mono" style="font-size:11px;color:var(--text-muted)">Evaluated synchronously in src/tele.js</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="rule-table">
+          <thead>
+            <tr>
+              <th>Condition</th>
+              <th>Selector / Attribute</th>
+              <th>Output in TeleEvent</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Input type</td>
+              <td class="mono">password, email, tel, number</td>
+              <td class="mono" style="color:var(--accent-ice)">key: "[masked]", code: "[masked]"</td>
+            </tr>
+            <tr>
+              <td>Field name or ID</td>
+              <td class="mono">name or id contains "card"</td>
+              <td class="mono" style="color:var(--accent-ice)">key: "[masked]", code: "[masked]"</td>
+            </tr>
+            <tr>
+              <td>Autocomplete attribute</td>
+              <td class="mono">autocomplete contains "cc-"</td>
+              <td class="mono" style="color:var(--accent-ice)">key: "[masked]", code: "[masked]"</td>
+            </tr>
+            <tr>
+              <td>Manual opt-out</td>
+              <td class="mono">tele.stop() / tele.start()</td>
+              <td class="mono" style="color:var(--text-secondary)">Detaches all DOM listeners &amp; flush timer</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer id="tele-footer"></footer>
+
+  <script src="./shell.js"></script>
+  <script src="./dist/tele.umd.min.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const $ = (sel) => document.querySelector(sel);
+      $('#icon-lock').innerHTML = TeleShell.ICONS.lock;
+      $('#icon-shield').innerHTML = TeleShell.ICONS.shield;
+
+      let keyLogs = [];
+
+      function renderAudit() {
+        const listEl = $('#key-audit-list');
+        if (!keyLogs.length) {
+          listEl.innerHTML = `<div style="padding:48px 20px;text-align:center;color:var(--text-muted);font-size:13px;">Type in any field on the left to verify masking</div>`;
+          return;
+        }
+
+        listEl.innerHTML = keyLogs.slice(-50).reverse().map((ev) => {
+          const masked = ev.key === '[masked]';
+          const targetId = ev.target && ev.target.id ? `#${ev.target.id}` : (ev.target ? ev.target.tag : 'document');
+          return `
+            <div class="event-row">
+              <div class="event-summary" style="cursor:default;">
+                <span class="badge ${masked ? 'badge-blue' : ''}">${masked ? 'masked' : 'raw'}</span>
+                <span class="mono" style="font-size:12px;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                  key=<strong style="color:${masked ? 'var(--accent-ice)' : 'var(--text-primary)'};font-weight:500;">${TeleShell.escapeHtml(ev.key)}</strong> on ${TeleShell.escapeHtml(targetId)}
+                </span>
+                <span class="mono" style="font-size:11px;color:var(--text-muted);">${TeleShell.formatTime(ev.ts)}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      TeleShell.subscribe((ev) => {
+        if (ev.type === 'keydown') {
+          keyLogs.push(ev);
+          renderAudit();
+        }
+      });
+
+      $('#clear-audit-btn').addEventListener('click', () => {
+        keyLogs = [];
+        renderAudit();
+      });
+
+      $('#priv-toggle-btn').addEventListener('click', () => TeleShell.toggleCapture());
+      window.addEventListener('tele:capture-state', (e) => {
+        $('#priv-toggle-btn').innerHTML = e.detail.active
+          ? 'Pause capture <kbd>P</kbd>'
+          : 'Resume capture <kbd>P</kbd>';
+      });
+    })();
+  </script>
+</body>
+</html>

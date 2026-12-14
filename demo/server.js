@@ -131,7 +131,18 @@ const server = http.createServer(async (req, res) => {
   // ── static files ──────────────────────────────────────────────────────────
   let filePath = url.pathname;
   if (filePath === '/' || filePath === '') filePath = '/demo/index.html';
-  serveFile(res, path.join(ROOT, filePath));
+  const safePath = path.normalize(filePath).replace(/^(\.\.[/\\])+/, '');
+  const rootCandidate = path.resolve(ROOT, '.' + safePath);
+  const demoCandidate = path.resolve(ROOT, 'demo', '.' + safePath);
+  const resolved = rootCandidate.startsWith(ROOT) && fs.existsSync(rootCandidate) && fs.statSync(rootCandidate).isFile()
+    ? rootCandidate
+    : demoCandidate;
+  if (!resolved.startsWith(ROOT)) {
+    res.writeHead(403, { 'Content-Type': 'text/plain' });
+    res.end('Forbidden');
+    return;
+  }
+  serveFile(res, resolved);
 });
 
 server.listen(PORT, () => {

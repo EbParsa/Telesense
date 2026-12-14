@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>API — Telesense</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+  <style>
+    .api-layout {
+      display: grid;
+      grid-template-columns: 220px minmax(0, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    .api-nav {
+      position: sticky;
+      top: 76px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .api-nav-link {
+      height: 32px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      font-size: 13px;
+      color: var(--text-secondary);
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+
+    .api-nav-link:hover {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+    }
+
+    .api-section {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+
+    .api-item {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .api-sig-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .api-sig {
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .api-desc {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      line-height: 1.55;
+    }
+
+    .schema-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .schema-table th, .schema-table td {
+      padding: 10px 16px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .schema-table th {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .schema-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    @media (max-width: 860px) {
+      .api-layout {
+        grid-template-columns: 1fr;
+      }
+      .api-nav {
+        position: static;
+        flex-direction: row;
+        flex-wrap: wrap;
+      }
+    }
+  </style>
+</head>
+<body data-page="api">
+  <header id="tele-topbar"></header>
+
+  <main class="page">
+    <section class="page-header">
+      <div>
+        <h1 class="page-title">API reference</h1>
+        <p class="page-sub">Complete TypeScript-typed interface for TeleInstance, TeleConfig, and TeleEvent payloads.</p>
+      </div>
+      <div class="page-actions">
+        <input id="api-search" class="input" type="text" placeholder="Search methods, options, events" style="width:260px;">
+      </div>
+    </section>
+
+    <div class="api-layout">
+      <nav class="api-nav" aria-label="API sections">
+        <a class="api-nav-link" href="#methods">Instance methods</a>
+        <a class="api-nav-link" href="#properties">Properties &amp; factory</a>
+        <a class="api-nav-link" href="#events">Captured event schemas</a>
+        <a class="api-nav-link" href="#config-opts">TeleConfig options</a>
+      </nav>
+
+      <div>
+        <section id="methods" class="api-section">
+          <h2 style="margin:0 0 4px;font-size:16px;font-weight:500;">Instance methods</h2>
+          <div id="methods-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+        </section>
+
+        <section id="properties" class="api-section">
+          <h2 style="margin:0 0 4px;font-size:16px;font-weight:500;">Properties &amp; factory</h2>
+          <div id="props-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+        </section>
+
+        <section id="events" class="api-section">
+          <h2 style="margin:0 0 4px;font-size:16px;font-weight:500;">Captured event schemas</h2>
+          <div class="panel">
+            <div style="overflow-x:auto;">
+              <table class="schema-table" id="events-table">
+                <thead>
+                  <tr>
+                    <th>Event type</th>
+                    <th>Payload fields</th>
+                    <th>Notes</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="config-opts" class="api-section">
+          <h2 style="margin:0 0 4px;font-size:16px;font-weight:500;">TeleConfig options</h2>
+          <div class="panel">
+            <div style="overflow-x:auto;">
+              <table class="schema-table" id="config-table">
+                <thead>
+                  <tr>
+                    <th>Option</th>
+                    <th>Default</th>
+                    <th>Description</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer id="tele-footer"></footer>
+
+  <script src="./shell.js"></script>
+  <script src="./dist/tele.umd.min.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const $ = (sel) => document.querySelector(sel);
+
+      const METHODS = [
+        {
+          sig: "tele.on(type, fn): this",
+          badge: "subscribe",
+          desc: "Subscribe to an event type (or '*' to receive every captured event). Returns the instance for chaining.",
+          code: "const unsub = (ev) => console.log(ev);\ntele.on('click', unsub);"
+        },
+        {
+          sig: "tele.off(type, fn): this",
+          badge: "unsubscribe",
+          desc: "Remove a previously registered listener callback.",
+          code: "tele.off('click', unsub);"
+        },
+        {
+          sig: "tele.track(type, data?): this",
+          badge: "custom",
+          desc: "Manually record a custom event with optional metadata fields merged onto the TeleEvent payload.",
+          code: "tele.track('signup_complete', { plan: 'team' });",
+          tryFn: () => {
+            tele.track('api_docs_sample', { method: 'tele.track' });
+            TeleShell.toast("Dispatched tele.track('api_docs_sample')");
+          }
+        },
+        {
+          sig: "tele.flush(): Promise<void>",
+          badge: "transport",
+          desc: "Flush the in-memory queue immediately via onFlush, endpoint, Supabase, or localStorage fallback.",
+          code: "await tele.flush();",
+          tryFn: () => TeleShell.flushNow()
+        },
+        {
+          sig: "tele.getQueue(): TeleEvent[]",
+          badge: "inspect",
+          desc: "Return a shallow copy of events currently waiting in the in-memory queue.",
+          code: "console.log(tele.getQueue().length);",
+          tryFn: () => TeleShell.toast(`Queue has ${tele.getQueue().length} pending event(s)`)
+        },
+        {
+          sig: "tele.reset(): this",
+          badge: "queue",
+          desc: "Clear the in-memory queue without transmitting events.",
+          code: "tele.reset();"
+        },
+        {
+          sig: "tele.config(patch): this",
+          badge: "runtime",
+          desc: "Patch configuration at runtime (e.g. set endpoint after user authentication). Call stop() then start() if changing capture listeners or flushInterval.",
+          code: "tele.config({ endpoint: '/telemetry', flushInterval: 2500 });"
+        },
+        {
+          sig: "tele.start() / tele.stop(): void",
+          badge: "lifecycle",
+          desc: "Attach or detach all DOM listeners and stop the auto-flush interval.",
+          code: "tele.stop();\n// user opts back in\ntele.start();"
+        }
+      ];
+
+      const PROPS = [
+        {
+          sig: "tele.sessionId: string",
+          badge: "readonly",
+          desc: "Session identifier for this instance (auto-generated or supplied via TeleConfig.sessionId).",
+          code: "console.log(tele.sessionId);"
+        },
+        {
+          sig: "tele.version: string",
+          badge: "readonly",
+          desc: "SDK runtime version string.",
+          code: "console.log(tele.version);"
+        },
+        {
+          sig: "tele.create(config?): TeleInstance",
+          badge: "factory",
+          desc: "Create an isolated secondary TeleInstance with its own queue, listeners, and configuration.",
+          code: "const secondary = tele.create({ endpoint: '/audit', flushInterval: 10000 });"
+        }
+      ];
+
+      const EVENTS = [
+        { type: "click", fields: "button, x, y, element", notes: "Includes left/right button and contextmenu" },
+        { type: "mousemove", fields: "x, y", notes: "Throttled by mouseThrottle (100 ms default)" },
+        { type: "touchstart / move / end", fields: "x, y, touches, element", notes: "Mobile touch coordinates and active count" },
+        { type: "scroll", fields: "scrollX, scrollY, percentX, percentY", notes: "RAF-aligned and throttled by scrollThrottle" },
+        { type: "keydown / keyup", fields: "key, code, target", notes: "Sensitive inputs auto-masked to '[masked]'" },
+        { type: "visibility", fields: "state", notes: "'active' or 'inactive' on tab visibility change" },
+        { type: "resize", fields: "width, height", notes: "Window innerWidth and innerHeight" }
+      ];
+
+      const CONFIG_OPTS = [
+        { opt: "endpoint", def: "''", desc: "POST endpoint URL receiving { sessionId, events }" },
+        { opt: "supabaseUrl / supabaseAnonKey", def: "''", desc: "Direct REST insert into telemetry_events table" },
+        { opt: "flushInterval", def: "5000", desc: "Milliseconds between automatic queue flushes" },
+        { opt: "maxQueue", def: "500", desc: "Max in-memory events before forced flush" },
+        { opt: "maxStored", def: "20000", desc: "Max events retained in localStorage fallback" },
+        { opt: "mouseThrottle / scrollThrottle", def: "100", desc: "Minimum ms between pointer or scroll samples" },
+        { opt: "sessionId", def: "auto", desc: "Custom session ID override" },
+        { opt: "capture", def: "all true", desc: "Per-event boolean flags (click, mousemove, scroll, etc.)" },
+        { opt: "onEvent / onFlush", def: "null", desc: "Synchronous event hook and custom batch transport" }
+      ];
+
+      function renderCard(item, idx, prefix) {
+        return `
+          <div class="api-item">
+            <div class="api-sig-row">
+              <span class="api-sig">${TeleShell.escapeHtml(item.sig)}</span>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span class="badge badge-blue">${TeleShell.escapeHtml(item.badge)}</span>
+                ${item.tryFn ? `<button type="button" class="btn btn-sm" data-try="${prefix}-${idx}">Try</button>` : ''}
+                <button type="button" class="btn btn-sm" data-copy="${prefix}-${idx}">Copy</button>
+              </div>
+            </div>
+            <p class="api-desc">${TeleShell.escapeHtml(item.desc)}</p>
+            <pre class="event-json" style="margin:0;">${TeleShell.escapeHtml(item.code)}</pre>
+          </div>
+        `;
+      }
+
+      function render(query) {
+        const q = (query || '').trim().toLowerCase();
+        const match = (obj) => !q || JSON.stringify(obj).toLowerCase().includes(q);
+
+        const mFiltered = METHODS.filter(match);
+        $('#methods-list').innerHTML = mFiltered.length
+          ? mFiltered.map((m, i) => renderCard(m, i, 'm')).join('')
+          : `<div style="color:var(--text-muted);font-size:13px;">No matching methods</div>`;
+
+        const pFiltered = PROPS.filter(match);
+        $('#props-list').innerHTML = pFiltered.length
+          ? pFiltered.map((p, i) => renderCard(p, i, 'p')).join('')
+          : `<div style="color:var(--text-muted);font-size:13px;">No matching properties</div>`;
+
+        $('#events-table tbody').innerHTML = EVENTS.filter(match).map((e) => `
+          <tr>
+            <td class="mono" style="color:var(--accent-ice)">${TeleShell.escapeHtml(e.type)}</td>
+            <td class="mono">${TeleShell.escapeHtml(e.fields)}</td>
+            <td style="color:var(--text-secondary)">${TeleShell.escapeHtml(e.notes)}</td>
+          </tr>
+        `).join('');
+
+        $('#config-table tbody').innerHTML = CONFIG_OPTS.filter(match).map((c) => `
+          <tr>
+            <td class="mono" style="color:var(--text-primary)">${TeleShell.escapeHtml(c.opt)}</td>
+            <td class="mono" style="color:var(--text-muted)">${TeleShell.escapeHtml(c.def)}</td>
+            <td style="color:var(--text-secondary)">${TeleShell.escapeHtml(c.desc)}</td>
+          </tr>
+        `).join('');
+
+        mFiltered.forEach((m, i) => {
+          const copyBtn = document.querySelector(`[data-copy="m-${i}"]`);
+          if (copyBtn) copyBtn.addEventListener('click', () => TeleShell.copyText(m.code, 'Example copied'));
+          const tryBtn = document.querySelector(`[data-try="m-${i}"]`);
+          if (tryBtn && m.tryFn) tryBtn.addEventListener('click', m.tryFn);
+        });
+
+        pFiltered.forEach((p, i) => {
+          const copyBtn = document.querySelector(`[data-copy="p-${i}"]`);
+          if (copyBtn) copyBtn.addEventListener('click', () => TeleShell.copyText(p.code, 'Example copied'));
+        });
+      }
+
+      $('#api-search').addEventListener('input', (e) => render(e.target.value));
+      render('');
+    })();
+  </script>
+</body>
+</html>
