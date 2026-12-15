@@ -27,6 +27,11 @@
       overflow: hidden;
       cursor: crosshair;
       user-select: none;
+      touch-action: pan-y;
+    }
+
+    .heatmap-stage.draw-mode {
+      touch-action: none;
     }
 
     .heatmap-overlay {
@@ -152,14 +157,20 @@
             <span id="icon-flame"></span>
             <span>Target surface</span>
           </div>
-          <div class="segmented" role="tablist" aria-label="Heatmap layer">
-            <button type="button" class="seg-btn active" data-layer="both">Both</button>
-            <button type="button" class="seg-btn" data-layer="click">Clicks</button>
-            <button type="button" class="seg-btn" data-layer="mousemove">Moves</button>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div class="segmented" role="group" aria-label="Touch drag mode">
+              <button type="button" class="seg-btn active" data-touch-mode="draw">Drag: Draw</button>
+              <button type="button" class="seg-btn" data-touch-mode="scroll">Drag: Scroll</button>
+            </div>
+            <div class="segmented" role="tablist" aria-label="Heatmap layer">
+              <button type="button" class="seg-btn active" data-layer="both">Both</button>
+              <button type="button" class="seg-btn" data-layer="click">Clicks</button>
+              <button type="button" class="seg-btn" data-layer="mousemove">Moves</button>
+            </div>
           </div>
         </div>
 
-        <div class="heatmap-stage" id="hm-stage">
+        <div class="heatmap-stage draw-mode" id="hm-stage">
           <canvas class="heatmap-overlay" id="hm-canvas" aria-hidden="true"></canvas>
 
           <div class="target-ui">
@@ -261,44 +272,92 @@
 
       const stage = $('#hm-stage');
       const canvas = $('#hm-canvas');
+      const HM_STORAGE_KEY = 'tele_hm_points_v1';
+      const shouldIgnoreTap = TeleShell.createTapDeduper();
 
       let layer = 'both';
       let radius = 32;
       let opacity = 0.88;
-      let points = [];
+      let strokeBreakNext = false;
+      let points = (() => {
+        try {
+          const raw = sessionStorage.getItem(HM_STORAGE_KEY);
+          const parsed = raw ? JSON.parse(raw) : [];
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (_) {
+          return [];
+        }
+      })();
+
+      function savePoints() {
+        try {
+          sessionStorage.setItem(HM_STORAGE_KEY, JSON.stringify(points.slice(-900)));
+        } catch (_) {}
+      }
 
       function redraw() {
+        const rect = stage.getBoundingClientRect();
         const filtered = layer === 'both' ? points : points.filter((p) => p.type === layer);
-        TeleShell.renderHeatmapCanvas(canvas, filtered, { radius, opacity });
+        TeleShell.renderHeatmapCanvas(canvas, filtered, {
+          width: rect.width,
+          height: rect.height,
+          radius,
+          opacity,
+        });
 
         const clicks = points.filter((p) => p.type === 'click').length;
         const moves = points.filter((p) => p.type === 'mousemove').length;
         $('#hm-clicks').textContent = String(clicks);
         $('#hm-moves').textContent = String(moves);
-        if (points.length) {
+        if (points.length && rect.width > 0 && rect.height > 0) {
           const last = points[points.length - 1];
-          $('#hm-last').textContent = `${Math.round(last.x)}, ${Math.round(last.y)}`;
+          const lx = typeof last.nx === 'number' ? last.nx * rect.width : last.x;
+          const ly = typeof last.ny === 'number' ? last.ny * rect.height : last.y;
+          $('#hm-last').textContent = `${Math.round(lx)}, ${Math.round(ly)}`;
         } else {
           $('#hm-last').textContent = '—';
         }
       }
 
       TeleShell.subscribe((ev) => {
+        if (ev.type === 'touchend') {
+          strokeBreakNext = true;
+          return;
+        }
         const isTap = ev.type === 'click' || ev.type === 'touchstart';
         const isMove = ev.type === 'mousemove' || ev.type === 'touchmove';
         if (!isTap && !isMove) return;
+        if (isTap && shouldIgnoreTap(ev)) return;
         if (typeof ev.x !== 'number' || typeof ev.y !== 'number') return;
+
         const rect = stage.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
         if (ev.x >= rect.left && ev.x <= rect.right && ev.y >= rect.top && ev.y <= rect.bottom) {
+          const lx = ev.x - rect.left;
+          const ly = ev.y - rect.top;
           points.push({
-            x: ev.x - rect.left,
-            y: ev.y - rect.top,
+            nx: lx / rect.width,
+            ny: ly / rect.height,
             type: isTap ? 'click' : 'mousemove',
             weight: isTap ? 0.9 : 0.28,
+            ts: ev.ts || Date.now(),
+            strokeBreak: isMove ? strokeBreakNext : false,
           });
+          if (isMove) strokeBreakNext = false;
           if (points.length > 900) points = points.slice(-900);
+          if (isTap) TeleShell.spawnTapRipple(stage, lx, ly);
+          savePoints();
           redraw();
         }
+      });
+
+      $$('[data-touch-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mode = btn.dataset.touchMode;
+          $$('[data-touch-mode]').forEach((b) => b.classList.toggle('active', b === btn));
+          stage.classList.toggle('draw-mode', mode === 'draw');
+          tele.track('heatmap_touch_mode', { mode });
+        });
       });
 
       $$('[data-target]').forEach((el) => {
@@ -330,8 +389,15 @@
 
       $('#clear-btn').addEventListener('click', () => {
         points = [];
+        savePoints();
         redraw();
         TeleShell.toast('Heatmap canvas cleared');
+      });
+
+      window.addEventListener('tele:reset', () => {
+        points = [];
+        savePoints();
+        redraw();
       });
 
       $('#seed-btn').addEventListener('click', () => {
@@ -346,14 +412,18 @@
           for (let i = 0; i < h.n; i++) {
             const angle = Math.random() * Math.PI * 2;
             const dist = Math.random() * h.spread;
+            const px = Math.max(8, Math.min(rect.width - 8, h.x + Math.cos(angle) * dist));
+            const py = Math.max(8, Math.min(rect.height - 8, h.y + Math.sin(angle) * dist));
             points.push({
-              x: Math.max(8, Math.min(rect.width - 8, h.x + Math.cos(angle) * dist)),
-              y: Math.max(8, Math.min(rect.height - 8, h.y + Math.sin(angle) * dist)),
+              nx: px / Math.max(1, rect.width),
+              ny: py / Math.max(1, rect.height),
               type: h.type,
               weight: h.type === 'click' ? 0.8 : 0.24,
+              strokeBreak: true,
             });
           }
         });
+        savePoints();
         tele.track('heatmap_sample_seeded', { count: 107 });
         redraw();
       });

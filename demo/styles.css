@@ -254,6 +254,43 @@ code, pre, .mono {
   background: var(--bg-elevated);
 }
 
+.menu-trigger svg,
+.cmdk-trigger svg,
+.btn svg {
+  pointer-events: none;
+}
+
+.menu-trigger [data-icon] {
+  display: inline-flex;
+  pointer-events: none;
+}
+
+.menu-trigger [data-icon][hidden] {
+  display: none;
+}
+
+@keyframes tele-ripple {
+  0% {
+    transform: translate(-50%, -50%) scale(0.35);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.6);
+    opacity: 0;
+  }
+}
+
+.tap-ripple {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1.5px solid var(--accent-ice);
+  pointer-events: none;
+  z-index: 6;
+  animation: tele-ripple 0.28s ease-out forwards;
+}
+
 .mobile-drawer {
   display: none;
   position: absolute;

@@ -472,6 +472,8 @@ tele.track('workspace_save', { plan: 'team' });</pre>
       const stage = $('#sandbox-stage');
       const heatCanvas = $('#sandbox-heatmap');
       const heatBtn = $('#toggle-heatmap-btn');
+      const shouldIgnoreSandboxTap = TeleShell.createTapDeduper();
+      let sandboxStrokeBreak = false;
 
       function drawSandboxHeatmap() {
         if (!heatmapActive) return;
@@ -482,6 +484,7 @@ tele.track('workspace_save', { plan: 'team' });</pre>
         heatmapActive = !heatmapActive;
         heatCanvas.classList.toggle('active', heatmapActive);
         heatBtn.classList.toggle('is-active', heatmapActive);
+        stage.style.touchAction = heatmapActive ? 'none' : '';
         if (heatmapActive) drawSandboxHeatmap();
         tele.track('sandbox_heatmap_toggle', { active: heatmapActive });
       }
@@ -662,19 +665,31 @@ tele.track('workspace_save', { plan: 'team' });</pre>
 
       // Seed sandbox heat points from stored events inside stage bounds
       function captureHeatPoint(ev) {
+        if (ev.type === 'touchend') {
+          sandboxStrokeBreak = true;
+          return;
+        }
         const isTap = ev.type === 'click' || ev.type === 'touchstart';
         const isMove = ev.type === 'mousemove' || ev.type === 'touchmove';
         if (!isTap && !isMove) return;
+        if (isTap && shouldIgnoreSandboxTap(ev)) return;
         if (typeof ev.x !== 'number' || typeof ev.y !== 'number') return;
         const rect = stage.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
         if (ev.x >= rect.left && ev.x <= rect.right && ev.y >= rect.top && ev.y <= rect.bottom) {
+          const lx = ev.x - rect.left;
+          const ly = ev.y - rect.top;
           sandboxHeatPoints.push({
-            x: ev.x - rect.left,
-            y: ev.y - rect.top,
+            nx: lx / rect.width,
+            ny: ly / rect.height,
             type: isTap ? 'click' : 'mousemove',
             weight: isTap ? 0.85 : 0.25,
+            ts: ev.ts || Date.now(),
+            strokeBreak: isMove ? sandboxStrokeBreak : false,
           });
+          if (isMove) sandboxStrokeBreak = false;
           if (sandboxHeatPoints.length > 500) sandboxHeatPoints = sandboxHeatPoints.slice(-500);
+          if (heatmapActive && isTap) TeleShell.spawnTapRipple(stage, lx, ly);
           drawSandboxHeatmap();
         }
       }

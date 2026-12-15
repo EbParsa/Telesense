@@ -277,17 +277,41 @@
     off.height = height;
     const octx = off.getContext('2d');
 
-    points.forEach((pt) => {
-      const weight = pt.weight || 0.35;
-      const r = pt.type === 'click' ? radius * 1.15 : radius * 0.78;
-      const grad = octx.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, r);
+    const stamp = (cx, cy, r, weight) => {
+      const grad = octx.createRadialGradient(cx, cy, 0, cx, cy, r);
       grad.addColorStop(0, `rgba(255, 255, 255, ${Math.min(1, weight)})`);
       grad.addColorStop(0.5, `rgba(255, 255, 255, ${Math.min(1, weight * 0.4)})`);
       grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
       octx.fillStyle = grad;
       octx.beginPath();
-      octx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+      octx.arc(cx, cy, r, 0, Math.PI * 2);
       octx.fill();
+    };
+
+    let prevMove = null;
+    points.forEach((pt) => {
+      const px = typeof pt.nx === 'number' ? pt.nx * width : pt.x;
+      const py = typeof pt.ny === 'number' ? pt.ny * height : pt.y;
+      const weight = pt.weight || 0.35;
+      const isClick = pt.type === 'click';
+      const r = isClick ? radius * 1.15 : radius * 0.78;
+
+      if (!isClick && prevMove && !pt.strokeBreak) {
+        const dt = typeof pt.ts === 'number' && typeof prevMove.ts === 'number' ? pt.ts - prevMove.ts : 0;
+        const dx = px - prevMove.x;
+        const dy = py - prevMove.y;
+        const dist = Math.hypot(dx, dy);
+        if (dt <= 260 && dist > 8 && dist <= 160) {
+          const steps = Math.min(18, Math.floor(dist / 8));
+          for (let s = 1; s < steps; s++) {
+            const t = s / steps;
+            stamp(prevMove.x + dx * t, prevMove.y + dy * t, r, weight * 0.72);
+          }
+        }
+      }
+
+      stamp(px, py, r, weight);
+      prevMove = isClick ? null : { x: px, y: py, ts: pt.ts };
     });
 
     const img = octx.getImageData(0, 0, width, height);
@@ -380,7 +404,8 @@
             <kbd>⌘K</kbd>
           </button>
           <button type="button" class="menu-trigger" id="tele-menu-btn" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="tele-mobile-drawer">
-            ${ICONS.menu}
+            <span data-icon="menu">${ICONS.menu}</span>
+            <span data-icon="close" hidden>${ICONS.close}</span>
           </button>
         </div>
       </div>
@@ -398,22 +423,30 @@
 
     const menuBtn = document.getElementById('tele-menu-btn');
     const drawer = document.getElementById('tele-mobile-drawer');
+    const menuIcon = menuBtn.querySelector('[data-icon="menu"]');
+    const closeIcon = menuBtn.querySelector('[data-icon="close"]');
 
     const setDrawer = (open) => {
       drawer.hidden = !open;
       drawer.classList.toggle('open', open);
       menuBtn.setAttribute('aria-expanded', String(open));
-      menuBtn.innerHTML = open ? ICONS.close : ICONS.menu;
+      if (menuIcon) menuIcon.hidden = open;
+      if (closeIcon) closeIcon.hidden = !open;
     };
 
-    menuBtn.addEventListener('click', () => {
+    menuBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
       const next = !drawer.classList.contains('open');
       setDrawer(next);
       if (window.tele) window.tele.track('nav_drawer_toggle', { open: next });
     });
 
+    drawer.querySelectorAll('.mobile-nav-link').forEach((link) => {
+      link.addEventListener('click', () => setDrawer(false));
+    });
+
     document.addEventListener('click', (e) => {
-      if (drawer.classList.contains('open') && !header.contains(e.target)) {
+      if (drawer.classList.contains('open') && e.target && e.target.isConnected && !header.contains(e.target)) {
         setDrawer(false);
       }
     });
@@ -731,6 +764,36 @@
     init();
   }
 
+  function createTapDeduper(windowMs = 450, radiusPx = 24) {
+    let lastTouch = null;
+    return function shouldIgnore(ev) {
+      if (!ev) return true;
+      if (ev.type === 'touchstart') {
+        lastTouch = { x: ev.x, y: ev.y, ts: ev.ts || Date.now() };
+        return false;
+      }
+      if (ev.type === 'click' && lastTouch) {
+        const dt = (ev.ts || Date.now()) - lastTouch.ts;
+        const dist = Math.hypot((ev.x || 0) - (lastTouch.x || 0), (ev.y || 0) - (lastTouch.y || 0));
+        if (dt <= windowMs && dist <= radiusPx) {
+          lastTouch = null;
+          return true;
+        }
+      }
+      return false;
+    };
+  }
+
+  function spawnTapRipple(container, x, y) {
+    if (!container) return;
+    const el = document.createElement('span');
+    el.className = 'tap-ripple';
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    container.appendChild(el);
+    setTimeout(() => el.remove(), 300);
+  }
+
   // ── Public Helper Namespace ─────────────────────────────────────────────────
 
   window.TeleShell = {
@@ -765,5 +828,7 @@
     eventBadgeClass,
     describeEvent,
     renderHeatmapCanvas,
+    createTapDeduper,
+    spawnTapRipple,
   };
 })();
