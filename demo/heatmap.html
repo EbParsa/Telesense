@@ -112,7 +112,17 @@
         grid-template-columns: 1fr;
       }
       .heatmap-stage {
-        height: 440px;
+        height: auto;
+        min-height: 400px;
+      }
+      .target-ui {
+        padding: 16px;
+        gap: 12px;
+      }
+      .target-nav,
+      .target-cta-bar {
+        flex-wrap: wrap;
+        gap: 10px;
       }
       .target-cards {
         grid-template-columns: 1fr;
@@ -274,15 +284,17 @@
       }
 
       TeleShell.subscribe((ev) => {
-        if (ev.type !== 'click' && ev.type !== 'mousemove') return;
+        const isTap = ev.type === 'click' || ev.type === 'touchstart';
+        const isMove = ev.type === 'mousemove' || ev.type === 'touchmove';
+        if (!isTap && !isMove) return;
         if (typeof ev.x !== 'number' || typeof ev.y !== 'number') return;
         const rect = stage.getBoundingClientRect();
         if (ev.x >= rect.left && ev.x <= rect.right && ev.y >= rect.top && ev.y <= rect.bottom) {
           points.push({
             x: ev.x - rect.left,
             y: ev.y - rect.top,
-            type: ev.type,
-            weight: ev.type === 'click' ? 0.9 : 0.28,
+            type: isTap ? 'click' : 'mousemove',
+            weight: isTap ? 0.9 : 0.28,
           });
           if (points.length > 900) points = points.slice(-900);
           redraw();

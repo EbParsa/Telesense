@@ -177,6 +177,21 @@
       .form-two-col {
         grid-template-columns: 1fr;
       }
+      .sandbox-stage {
+        padding: 12px;
+        min-height: 0;
+      }
+      .mini-app {
+        padding: 14px;
+      }
+      .audit-line {
+        white-space: normal;
+        flex-wrap: wrap;
+        gap: 2px 10px;
+      }
+      .inspector-body {
+        height: 360px;
+      }
     }
   </style>
 </head>
@@ -647,15 +662,17 @@ tele.track('workspace_save', { plan: 'team' });</pre>
 
       // Seed sandbox heat points from stored events inside stage bounds
       function captureHeatPoint(ev) {
-        if (ev.type !== 'click' && ev.type !== 'mousemove') return;
+        const isTap = ev.type === 'click' || ev.type === 'touchstart';
+        const isMove = ev.type === 'mousemove' || ev.type === 'touchmove';
+        if (!isTap && !isMove) return;
         if (typeof ev.x !== 'number' || typeof ev.y !== 'number') return;
         const rect = stage.getBoundingClientRect();
         if (ev.x >= rect.left && ev.x <= rect.right && ev.y >= rect.top && ev.y <= rect.bottom) {
           sandboxHeatPoints.push({
             x: ev.x - rect.left,
             y: ev.y - rect.top,
-            type: ev.type,
-            weight: ev.type === 'click' ? 0.85 : 0.25,
+            type: isTap ? 'click' : 'mousemove',
+            weight: isTap ? 0.85 : 0.25,
           });
           if (sandboxHeatPoints.length > 500) sandboxHeatPoints = sandboxHeatPoints.slice(-500);
           drawSandboxHeatmap();

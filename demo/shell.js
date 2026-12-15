@@ -43,6 +43,8 @@
     arrowRight: `<svg ${ICON_ATTRS}><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>`,
     eye: `<svg ${ICON_ATTRS}><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`,
     lock: `<svg ${ICON_ATTRS}><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`,
+    menu: `<svg ${ICON_ATTRS}><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/></svg>`,
+    close: `<svg ${ICON_ATTRS}><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`,
   };
 
   // ── Session & Settings Persistence ──────────────────────────────────────────
@@ -347,6 +349,11 @@
       return `<a class="${cls}" href="${p.href}">${p.title}</a>`;
     }).join('');
 
+    const mobileLinks = PAGES.map((p) => {
+      const cls = p.key === activeKey ? 'mobile-nav-link active' : 'mobile-nav-link';
+      return `<a class="${cls}" href="${p.href}"><span>${p.title}</span><span style="color:var(--text-muted);display:inline-flex">${ICONS.chevronRight}</span></a>`;
+    }).join('');
+
     const sid = window.tele ? window.tele.sessionId.slice(0, 11) : 'init…';
     const qLen = window.tele ? window.tele.getQueue().length : 0;
 
@@ -372,11 +379,67 @@
             <span class="hide-sm">Commands</span>
             <kbd>⌘K</kbd>
           </button>
+          <button type="button" class="menu-trigger" id="tele-menu-btn" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="tele-mobile-drawer">
+            ${ICONS.menu}
+          </button>
+        </div>
+      </div>
+      <div class="mobile-drawer" id="tele-mobile-drawer" hidden>
+        <nav class="mobile-nav-list" aria-label="Mobile navigation">${mobileLinks}</nav>
+        <div class="mobile-drawer-actions">
+          <button type="button" class="btn btn-sm btn-accent" id="mob-flush-btn">Flush</button>
+          <button type="button" class="btn btn-sm" id="mob-pause-btn">${isCapturing ? 'Pause' : 'Resume'}</button>
+          <button type="button" class="btn btn-sm btn-danger" id="mob-reset-btn">Reset</button>
         </div>
       </div>
     `;
 
     document.getElementById('tele-cmdk-btn').addEventListener('click', () => openCmdk('button'));
+
+    const menuBtn = document.getElementById('tele-menu-btn');
+    const drawer = document.getElementById('tele-mobile-drawer');
+
+    const setDrawer = (open) => {
+      drawer.hidden = !open;
+      drawer.classList.toggle('open', open);
+      menuBtn.setAttribute('aria-expanded', String(open));
+      menuBtn.innerHTML = open ? ICONS.close : ICONS.menu;
+    };
+
+    menuBtn.addEventListener('click', () => {
+      const next = !drawer.classList.contains('open');
+      setDrawer(next);
+      if (window.tele) window.tele.track('nav_drawer_toggle', { open: next });
+    });
+
+    document.addEventListener('click', (e) => {
+      if (drawer.classList.contains('open') && !header.contains(e.target)) {
+        setDrawer(false);
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && drawer.classList.contains('open')) {
+        setDrawer(false);
+      }
+    });
+
+    document.getElementById('mob-flush-btn').addEventListener('click', () => {
+      setDrawer(false);
+      flushNow();
+    });
+    document.getElementById('mob-pause-btn').addEventListener('click', () => {
+      toggleCapture();
+      document.getElementById('mob-pause-btn').textContent = isCapturing ? 'Pause' : 'Resume';
+    });
+    document.getElementById('mob-reset-btn').addEventListener('click', () => {
+      setDrawer(false);
+      resetAll();
+    });
+    window.addEventListener('tele:capture-state', (e) => {
+      const mobPause = document.getElementById('mob-pause-btn');
+      if (mobPause) mobPause.textContent = e.detail.active ? 'Pause' : 'Resume';
+    });
   }
 
   function renderFooter() {

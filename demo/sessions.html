@@ -81,6 +81,20 @@
         grid-template-columns: 1fr;
       }
     }
+
+    @media (max-width: 640px) {
+      .timeline-controls {
+        width: 100%;
+      }
+      #sess-search {
+        flex: 1 1 auto !important;
+        width: auto !important;
+        min-width: 0;
+      }
+      .timeline-body {
+        max-height: 400px;
+      }
+    }
   </style>
 </head>
 <body data-page="sessions">
@@ -144,7 +158,7 @@
             <span id="icon-activity"></span>
             <span>Chronological timeline</span>
           </div>
-          <div style="display:flex;align-items:center;gap:8px;">
+          <div class="timeline-controls" style="display:flex;align-items:center;gap:8px;">
             <input id="sess-search" class="input" type="text" placeholder="Filter type or payload" style="height:30px;width:200px;font-size:12px;">
             <button type="button" class="btn btn-sm btn-danger" id="sess-clear-btn">Clear</button>
           </div>

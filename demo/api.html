@@ -70,6 +70,7 @@
       font-size: 13.5px;
       font-weight: 500;
       color: var(--text-primary);
+      word-break: break-word;
     }
 
     .api-desc {
@@ -109,6 +110,15 @@
         position: static;
         flex-direction: row;
         flex-wrap: wrap;
+      }
+    }
+
+    @media (max-width: 640px) {
+      #api-search {
+        width: 100% !important;
+      }
+      .api-item {
+        padding: 14px 16px;
       }
     }
   </style>
